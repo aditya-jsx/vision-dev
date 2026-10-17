@@ -3,43 +3,47 @@ import { BASE_PROMPT } from "@/app/prompts/defaultPrompt";
 import { NODE_PROMPT } from "@/app/prompts/nodePrompt";
 import { REACT_PROMPT } from "@/app/prompts/reactPrompt";
 import { GoogleGenAI } from "@google/genai";
-import { GEMINI_MODEL } from "@/app/utils/constants";
+import { GEMINI_CLASSIFIER_MODEL } from "@/app/utils/constants";
 import { NextRequest, NextResponse } from "next/server";
 
 const ai = new GoogleGenAI({});
 
-export async function POST(req: NextRequest){
-  const body = await req.json();
+const CLASSIFIER_PROMPT =
+  "Classify the user's project request. Answer 'node' only if it is primarily a backend: an API, server, CLI tool, bot or script. " +
+  "Answer 'react' for anything with a user interface: websites, landing pages, dashboards, apps, games, tools. When unsure, answer 'react'. " +
+  "Reply with exactly one word: react or node.";
 
-  const prompt = body.prompt;
+// Used when the classifier model is unavailable, so a busy model never blocks a build.
+const looksLikeBackend = (prompt: string) =>
+  /\b(rest api|graphql|backend|server|cli|command[- ]line|bot|cron|webhook|script)\b/i.test(prompt) &&
+  !/\b(website|landing|page|dashboard|ui|frontend|app)\b/i.test(prompt);
 
-  const response = await ai.models.generateContent({
-    model: GEMINI_MODEL,
-    contents: prompt,
-    config: {
-      systemInstruction: "Return either node ot react based on what you think the project should be.only return the keyword 'react' or 'node'. dont return anything extra",
-      candidateCount: 1
-    },
-  });
+const projectContext = (template: string) =>
+  `Here are all the files currently in the project. Build on them.\n\n${template}\n\nThese files also exist but are not shown:\n  - .gitignore\n  - package-lock.json\n`;
 
-  const answer = response.text;
+export async function POST(req: NextRequest) {
+  const { prompt } = await req.json();
 
-  if (answer == "react"){
-    return NextResponse.json({
-      prompts: [BASE_PROMPT, `Here is an artifact that contains all files of the project visible to you.\nConsider the contents of ALL files in the project.\n\n${REACT_PROMPT}\n\nHere is a list of files that exist on the file system but are not being shown to you:\n\n  - .gitignore\n  - package-lock.json\n`],
-      uiPrompt: [REACT_PROMPT]
-    })
+  if (!prompt || typeof prompt !== "string") {
+    return NextResponse.json({ error: "Prompt is required" }, { status: 400 });
   }
 
-  if(answer == "node"){
-    return NextResponse.json({
-      prompts: [`Here is an artifact that contains all files of the project visible to you.\nConsider the contents of ALL files in the project.\n\n${NODE_PROMPT}\n\nHere is a list of files that exist on the file system but are not being shown to you:\n\n  - .gitignore\n  - package-lock.json\n`],
-      uiPrompt: [NODE_PROMPT]
-    })
+  let isNode: boolean;
+  try {
+    const response = await ai.models.generateContent({
+      model: GEMINI_CLASSIFIER_MODEL,
+      contents: prompt,
+      config: { systemInstruction: CLASSIFIER_PROMPT, candidateCount: 1 },
+    });
+    isNode = !!response.text?.trim().toLowerCase().startsWith("node");
+  } catch (e) {
+    console.warn("Classifier unavailable, falling back to keyword match", e);
+    isNode = looksLikeBackend(prompt);
   }
 
+  const template = isNode ? NODE_PROMPT : REACT_PROMPT;
   return NextResponse.json({
-    msg: "Failed to create a website, Try again"
-  })
-
+    prompts: isNode ? [projectContext(template)] : [BASE_PROMPT, projectContext(template)],
+    uiPrompt: [template],
+  });
 }

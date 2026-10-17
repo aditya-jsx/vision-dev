@@ -1,8 +1,9 @@
-export const maxDuration = 60;
+export const maxDuration = 300;
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { systemPrompt } from "@/app/prompts/defaultPrompt";
 import { GEMINI_MODEL } from "@/app/utils/constants";
+import { aiErrorResponse } from "@/app/utils/aiError";
 const ai = new GoogleGenAI({});
 
 export async function POST(req:NextRequest){
@@ -30,10 +31,7 @@ export async function POST(req:NextRequest){
     
   }catch(e){
     console.error("Failed to get the response from the model", e);
-    return NextResponse.json(
-      { error: "Failed to get response from model" },
-      { status: 500 }
-    );
+    return aiErrorResponse(e);
   }
 
 }

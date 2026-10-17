@@ -15,7 +15,8 @@ type ApiMessage = {
 };
 
 const userMessage = (text: string): ApiMessage => ({ role: "user", parts: [{ text }] });
-const errorMessage = (e: unknown) => (e instanceof Error ? e.message : "An unknown error occurred.");
+const errorMessage = (e: unknown) =>
+  (axios.isAxiosError(e) && e.response?.data?.error) || (e instanceof Error ? e.message : "An unknown error occurred.");
 
 // Talks to /api/skeleton and /api/chat. Generates the project from the stored
 // prompt on mount, then turns each follow-up message into new steps.
