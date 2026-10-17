@@ -2,6 +2,7 @@ export const maxDuration = 60;
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { systemPrompt } from "@/app/prompts/defaultPrompt";
+import { GEMINI_MODEL } from "@/app/utils/constants";
 const ai = new GoogleGenAI({});
 
 export async function POST(req:NextRequest){
@@ -12,7 +13,7 @@ export async function POST(req:NextRequest){
     const messages = body.messages;
 
     const response = await ai.models.generateContentStream({
-        model: "gemini-2.5-flash",
+        model: GEMINI_MODEL,
         contents: messages,
         config: {
           systemInstruction: systemPrompt(),

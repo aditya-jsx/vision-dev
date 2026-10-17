@@ -3,6 +3,7 @@ import { BASE_PROMPT } from "@/app/prompts/defaultPrompt";
 import { NODE_PROMPT } from "@/app/prompts/nodePrompt";
 import { REACT_PROMPT } from "@/app/prompts/reactPrompt";
 import { GoogleGenAI } from "@google/genai";
+import { GEMINI_MODEL } from "@/app/utils/constants";
 import { NextRequest, NextResponse } from "next/server";
 
 const ai = new GoogleGenAI({});
@@ -13,7 +14,7 @@ export async function POST(req: NextRequest){
   const prompt = body.prompt;
 
   const response = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
+    model: GEMINI_MODEL,
     contents: prompt,
     config: {
       systemInstruction: "Return either node ot react based on what you think the project should be.only return the keyword 'react' or 'node'. dont return anything extra",

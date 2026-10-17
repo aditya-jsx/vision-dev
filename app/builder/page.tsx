@@ -24,8 +24,12 @@ export default function Builder() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const { webContainer, terminalEl, previewUrl, inputWriter, refitTerminal } = useWebContainer();
-  const { files, isFileSystemReady, addSteps, saveFile, runApp } = useStepRunner(webContainer, inputWriter, setError);
+  const { steps, files, isFileSystemReady, addSteps, saveFile, runApp } = useStepRunner(webContainer, inputWriter, setError);
   const { chatLog, isLoading, sendMessage } = useProjectChat(addSteps, setError);
+
+  // Chat messages hold the steps as queued; show their live status instead.
+  const stepsById = new Map(steps.map((s) => [s.id, s]));
+  const liveChatLog = chatLog.map((m) => (m.steps ? { ...m, steps: m.steps.map((s) => stepsById.get(s.id) ?? s) } : m));
 
   const isWebContainerBooted = !!webContainer;
   const isShellReady = !!inputWriter;
@@ -152,7 +156,7 @@ export default function Builder() {
         {/* Chat Panel */}
         <div className={`h-full overflow-hidden rounded-2xl transition-all duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] ${isChatPanelOpen ? "w-[30%] min-w-[320px] border border-white/[0.06]" : "w-0 min-w-0 border-0"}`}>
           <AIChat
-            chatLog={chatLog}
+            chatLog={liveChatLog}
             isLoading={isLoading}
             onSendMessage={sendMessage}
             onClose={() => setIsChatPanelOpen(false)}

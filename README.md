@@ -6,7 +6,7 @@ Describe an app in plain English and Vision writes it, installs it and runs it, 
 
 ## Features
 
-- **Prompt to running app.** Gemini 2.5 Flash generates a full React (Vite + Tailwind) or Node project from one prompt.
+- **Prompt to running app.** Gemini 3.8 Flash generates a full React (Vite + Tailwind) or Node project from one prompt.
 - **In-browser sandbox.** Code runs in a [WebContainer](https://webcontainers.io), a Node.js runtime inside the browser tab. No server-side execution and no setup.
 - **Real dev environment.** File tree, Monaco editor with save, an xterm.js shell (`jsh`) and a live preview iframe.
 - **Iterative chat.** Follow-up messages edit the existing project instead of starting over.
@@ -19,7 +19,7 @@ Describe an app in plain English and Vision writes it, installs it and runs it, 
 flowchart LR
   P[User prompt] --> S["/api/skeleton<br/>pick react or node"]
   S --> T[Template files]
-  T --> C["/api/chat<br/>Gemini 2.5 Flash"]
+  T --> C["/api/chat<br/>Gemini 3.8 Flash"]
   C --> X["visionArtifact XML"]
   X --> PX[parseXml<br/>path validation]
   PX --> ST[Steps queue]
