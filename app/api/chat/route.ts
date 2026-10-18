@@ -1,37 +1,50 @@
 export const maxDuration = 300;
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { GoogleGenAI } from "@google/genai";
 import { systemPrompt } from "@/app/prompts/defaultPrompt";
 import { GEMINI_MODEL } from "@/app/utils/constants";
-import { aiErrorResponse } from "@/app/utils/aiError";
+import { aiErrorResponse, requireSignedIn } from "@/app/utils/aiError";
+
 const ai = new GoogleGenAI({});
 
-export async function POST(req:NextRequest){
-  
-  try{
+// Streams the model's reply as plain text so the builder can write each file as soon as it is complete.
+// Errors before the first byte (quota, overload) come back as JSON with a status code;
+// an error mid-stream aborts the stream, and the client keeps the files it already received.
+export async function POST(req: NextRequest) {
+  const unauthorized = await requireSignedIn();
+  if (unauthorized) return unauthorized;
 
-    const body = await req.json();
-    const messages = body.messages;
+  const { messages } = await req.json();
 
-    const response = await ai.models.generateContentStream({
-        model: GEMINI_MODEL,
-        contents: messages,
-        config: {
-          systemInstruction: systemPrompt(),
-        },
+  let stream;
+  try {
+    stream = await ai.models.generateContentStream({
+      model: GEMINI_MODEL,
+      contents: messages,
+      // Stop generating (and spending quota) if the user leaves the page.
+      config: { systemInstruction: systemPrompt(), abortSignal: req.signal },
     });
-
-    let output:string = "";
-    
-    for await (const chunks of response){
-      output = output + chunks.text;
-    }
-
-    return NextResponse.json({output});
-    
-  }catch(e){
+  } catch (e) {
     console.error("Failed to get the response from the model", e);
     return aiErrorResponse(e);
   }
 
+  const encoder = new TextEncoder();
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      try {
+        for await (const chunk of stream) {
+          if (chunk.text) controller.enqueue(encoder.encode(chunk.text));
+        }
+        controller.close();
+      } catch (e) {
+        console.error("Model stream failed", e);
+        controller.error(e);
+      }
+    },
+  });
+
+  return new Response(body, {
+    headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-cache" },
+  });
 }

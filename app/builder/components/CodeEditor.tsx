@@ -31,10 +31,13 @@ const getLanguageFromPath = (path: string): string => {
 
 export function CodeEditor({ 
   file, 
-  onSave 
+  onSave,
+  live = false,
 }: { 
   file: FileItem | null; 
   onSave: (path: string, content: string) => void;
+  // The AI is writing this file right now: read-only, follows the end, never formatted or saved.
+  live?: boolean;
 }) {
     const [code, setCode] = useState(file?.content || '');
     const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -96,6 +99,7 @@ export function CodeEditor({
     };
 
     useEffect(() => {
+      if (live) return;
       if (file && file.content !== code) {
         const newContent = file.content || '';
         setCode(newContent);
@@ -109,9 +113,17 @@ export function CodeEditor({
         setCode('');
       }
 
-    }, [file]);
+    }, [file, live]);
+
+    // Keep the last line in view while code types in.
+    useEffect(() => {
+      const editor = editorRef.current;
+      const lines = editor?.getModel()?.getLineCount();
+      if (live && editor && lines) editor.revealLine(lines);
+    }, [live, file?.content]);
 
     useEffect(() => {
+      if (live) return;
       if (file && code !== file.content) {
         
         if (debounceTimerRef.current) {
@@ -128,7 +140,7 @@ export function CodeEditor({
           clearTimeout(debounceTimerRef.current);
         }
       };
-    }, [code, file, onSave]);
+    }, [code, file, onSave, live]);
 
     if (!file) {
         return (
@@ -140,31 +152,39 @@ export function CodeEditor({
     }
 
     const language = getLanguageFromPath(file.path);
-    const isModified = file.content !== code;
+    const isModified = !live && file.content !== code;
 
     return (
         <div className="h-full w-full relative flex flex-col">
           {/* saved or modified indicator */}
           <div className="flex h-9 items-center justify-between border-b border-white/[0.06] px-4">
             <span className="truncate font-mono text-xs text-zinc-400">{file.path}</span>
-            <span className={`flex items-center gap-1.5 text-[11px] ${isModified ? 'text-amber-300' : 'text-emerald-400'}`}>
-              <span className={`h-1.5 w-1.5 rounded-full bg-current ${isModified ? 'animate-pulse' : ''}`} />
-              {isModified ? 'Saving...' : 'Saved'}
-            </span>
+            {live ? (
+              <span className="flex items-center gap-1.5 text-[11px] text-indigo-300">
+                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />
+                AI is writing...
+              </span>
+            ) : (
+              <span className={`flex items-center gap-1.5 text-[11px] ${isModified ? 'text-amber-300' : 'text-emerald-400'}`}>
+                <span className={`h-1.5 w-1.5 rounded-full bg-current ${isModified ? 'animate-pulse' : ''}`} />
+                {isModified ? 'Saving...' : 'Saved'}
+              </span>
+            )}
           </div>
           
           <Editor
             height="calc(100% - 2.25rem)"
-            path={file.path} 
+            // Monaco caches a model per path; keep live (partial) text out of the real file's model.
+            path={live ? `live/${file.path}` : file.path}
             language={language}
             theme="vision-dark"
-            value={code}
+            value={live ? file.content ?? '' : code}
             loading={<Loader />}
             onChange={(value) => setCode(value || '')}
             beforeMount={handleEditorBeforeMount}
             onMount={handleEditorDidMount}
             options={{
-                readOnly: false,
+                readOnly: live,
                 minimap: { enabled: false },
                 fontSize: 13,
                 fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',

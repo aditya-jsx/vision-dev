@@ -3,7 +3,7 @@
 import { useSession, signOut } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Plus, LogOut, Loader2, Folder, ArrowRight } from "lucide-react";
+import { Plus, LogOut, Loader2, Folder, ArrowRight, Trash2 } from "lucide-react";
 import axios from "axios";
 
 interface Project {
@@ -59,6 +59,27 @@ export default function Dashboard() {
     } catch (err) {
       setError((axios.isAxiosError(err) && err.response?.data?.error) || "Failed to create project");
       setIsCreating(false);
+    }
+  };
+
+  // Delete asks for confirmation inside the card: native confirm()/alert() are silently
+  // blocked in some embedded browsers, where confirm() returns false without showing anything.
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<{ id: string; message: string } | null>(null);
+
+  const deleteProject = async (project: Project) => {
+    setDeletingId(project.id);
+    setDeleteError(null);
+    try {
+      await axios.delete(`/api/projects/${project.id}`);
+      setProjects((prev) => prev.filter((p) => p.id !== project.id));
+      setConfirmingId(null);
+    } catch (err) {
+      const message = (axios.isAxiosError(err) && err.response?.data?.error) || "Failed to delete project";
+      setDeleteError({ id: project.id, message });
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -140,9 +161,50 @@ export default function Dashboard() {
               <p className="text-zinc-400 text-sm line-clamp-2 mb-4">
                 {project.description}
               </p>
-              <div className="text-xs text-zinc-500">
-                Created {new Date(project.createdAt).toLocaleDateString()}
-              </div>
+              {confirmingId === project.id ? (
+                <div onClick={(e) => e.stopPropagation()} className="cursor-default space-y-3 rounded-xl border border-red-500/20 bg-red-500/5 p-3">
+                  <p className="text-sm text-red-200">Delete this project and its generated files? This can&apos;t be undone.</p>
+                  {deleteError?.id === project.id && <p className="text-xs text-red-400">{deleteError.message}</p>}
+                  <div className="flex justify-end gap-2">
+                    <button
+                      onClick={() => {
+                        setConfirmingId(null);
+                        setDeleteError(null);
+                      }}
+                      disabled={deletingId === project.id}
+                      className="cursor-pointer rounded-lg px-3 py-1.5 text-sm text-zinc-300 transition-colors hover:bg-white/5 disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      onClick={() => deleteProject(project)}
+                      disabled={deletingId === project.id}
+                      className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {deletingId === project.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                      Delete
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-zinc-500">
+                    Created {new Date(project.createdAt).toLocaleDateString()}
+                  </span>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setConfirmingId(project.id);
+                      setDeleteError(null);
+                    }}
+                    title="Delete project"
+                    aria-label={`Delete ${project.name}`}
+                    className="cursor-pointer rounded-lg p-2 text-zinc-500 transition-colors hover:bg-red-500/10 hover:text-red-400 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-400"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              )}
             </div>
           ))}
 

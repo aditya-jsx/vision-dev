@@ -1,4 +1,12 @@
 import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth";
+import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+
+// AI routes spend Gemini quota, so only signed-in users may call them.
+export async function requireSignedIn() {
+  const session = await getServerSession(authOptions);
+  return session?.user ? null : NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+}
 
 // Turns a Gemini SDK error into a response whose message tells the user what actually happened.
 export function aiErrorResponse(e: unknown) {

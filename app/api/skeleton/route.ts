@@ -5,6 +5,7 @@ import { REACT_PROMPT } from "@/app/prompts/reactPrompt";
 import { GoogleGenAI } from "@google/genai";
 import { GEMINI_CLASSIFIER_MODEL } from "@/app/utils/constants";
 import { NextRequest, NextResponse } from "next/server";
+import { requireSignedIn } from "@/app/utils/aiError";
 
 const ai = new GoogleGenAI({});
 
@@ -22,6 +23,9 @@ const projectContext = (template: string) =>
   `Here are all the files currently in the project. Build on them.\n\n${template}\n\nThese files also exist but are not shown:\n  - .gitignore\n  - package-lock.json\n`;
 
 export async function POST(req: NextRequest) {
+  const unauthorized = await requireSignedIn();
+  if (unauthorized) return unauthorized;
+
   const { prompt } = await req.json();
 
   if (!prompt || typeof prompt !== "string") {

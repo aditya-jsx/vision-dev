@@ -64,6 +64,8 @@ model Project {
   description String?  
   // Generated project files as { "src/App.tsx": "...", ... }. Null until the first generation finishes.
   files       Json?
+  // Chat history as [{ type: "user" | "ai", content, files?: [paths] }]. File contents live in `files`.
+  messages    Json?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   userId      String

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { safePath } from "./safePath.ts";
 import { insertPath, updateFileContent, flattenFiles } from "./fileTree.ts";
+import { parseStreamingFile } from "./streamingFile.ts";
 
 assert.equal(safePath("src/App.tsx"), "src/App.tsx");
 assert.equal(safePath("./src//App.tsx"), "src/App.tsx");
@@ -32,5 +33,12 @@ assert.deepEqual(flattenFiles(tree), {
   "src/components/Button.tsx": "a",
   "src/App.tsx": "c",
 });
+
+const done = '<visionArtifact id="x" title="X"><visionAction type="file" filePath="a.ts">A</visionAction>';
+assert.equal(parseStreamingFile(done), null, "no file mid-write");
+assert.deepEqual(parseStreamingFile(done + '<visionAction type="file" filePath="src/b.tsx">\nconst b = 1;'), { path: "src/b.tsx", content: "const b = 1;" });
+assert.deepEqual(parseStreamingFile(done + '<visionAction type="file" filePath="b.ts">x;</visionAc'), { path: "b.ts", content: "x;" });
+assert.equal(parseStreamingFile(done + '<visionAction type="shell">npm i'), null, "shell action");
+assert.equal(parseStreamingFile(done + '<visionAction type="file" filePa'), null, "open tag not complete");
 
 console.log("checks ok");

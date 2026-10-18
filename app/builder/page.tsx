@@ -11,6 +11,7 @@ import { TabView, BuilderTab } from "./components/TabView";
 import { useStepRunner } from "./hooks/useStepRunner";
 import { useProjectChat } from "./hooks/useProjectChat";
 import { useAutosave } from "./hooks/useAutosave";
+import { useTypewriter } from "./hooks/useTypewriter";
 import { useWebContainer } from "../hooks/useWebContainer";
 import { FileItem } from "../lib/types";
 import { exportProjectZip } from "../utils/exportZip";
@@ -26,7 +27,20 @@ export default function Builder() {
 
   const { webContainer, terminalEl, previewUrl, inputWriter, refitTerminal } = useWebContainer();
   const { steps, files, isFileSystemReady, isStarted, addSteps, saveFile, runApp } = useStepRunner(webContainer, inputWriter, setError);
-  const { projectId, chatLog, isLoading, hasGenerated, isRestored, sendMessage } = useProjectChat(addSteps, setError);
+  const { projectId, chatLog, isLoading, hasGenerated, isRestored, liveFile, sendMessage } = useProjectChat(addSteps, setError);
+
+  // While a reply streams, the editor shows the file being written, typing itself out.
+  const typed = useTypewriter(liveFile?.content ?? "", liveFile?.path ?? "");
+  const editorFile: FileItem | null = liveFile
+    ? { name: liveFile.path.split("/").pop() ?? liveFile.path, type: "file", path: liveFile.path, content: typed }
+    : selectedFile;
+
+  // Switch to the code view when a reply starts writing files, so the typing is visible.
+  const [wasWriting, setWasWriting] = useState(false);
+  if (!!liveFile !== wasWriting) {
+    setWasWriting(!!liveFile);
+    if (liveFile) setActiveTab("code");
+  }
 
   // Chat messages hold the steps as queued; show their live status instead.
   const stepsById = new Map(steps.map((s) => [s.id, s]));
@@ -35,7 +49,7 @@ export default function Builder() {
   const isWebContainerBooted = !!webContainer;
   const isShellReady = !!inputWriter;
 
-  useAutosave(projectId, files, hasGenerated && isFileSystemReady && !isLoading, setError);
+  useAutosave(projectId, files, chatLog, hasGenerated && isFileSystemReady && !isLoading, setError);
 
   // A restored project needs no AI call: start it as soon as its files are written.
   const autoRan = useRef(false);
@@ -147,7 +161,7 @@ export default function Builder() {
           </button>
           <button
             onClick={handleRun}
-            disabled={!isWebContainerBooted || !isFileSystemReady || !isShellReady || isStarted}
+            disabled={!isWebContainerBooted || !isFileSystemReady || !isShellReady || isStarted || isLoading}
             className="flex cursor-pointer items-center gap-2 rounded-lg bg-white px-3.5 py-1.5 text-sm font-semibold text-black transition-all hover:bg-zinc-200 active:scale-95 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-zinc-400"
           >
             {runState === "Ready" || runState === "Live" ? (
@@ -206,10 +220,10 @@ export default function Builder() {
             <div className={`flex h-full flex-col ${activeTab === "code" ? "" : "hidden"}`}>
               <div className="flex flex-1 flex-row overflow-hidden">
                 <div className="h-full w-[240px] shrink-0 overflow-hidden border-r border-white/[0.06] bg-black/20">
-                  <FileExplorer files={files} onFileSelect={setSelectedFile} selectedPath={selectedFile?.path} />
+                  <FileExplorer files={files} onFileSelect={setSelectedFile} selectedPath={editorFile?.path} />
                 </div>
                 <div className="h-full flex-1 overflow-hidden">
-                  <CodeEditor file={selectedFile} onSave={handleSaveFile} />
+                  <CodeEditor file={editorFile} onSave={handleSaveFile} live={!!liveFile} />
                 </div>
               </div>
 
