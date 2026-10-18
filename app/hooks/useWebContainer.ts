@@ -6,8 +6,21 @@ import type { FitAddon } from '@xterm/addon-fit';
 
 type ShellInputWriter = WritableStreamDefaultWriter<string> | null;
 
-let webContainerInstance: WebContainer | null = null;
-let bootPromise: Promise<WebContainer> | null = null;
+// Only one WebContainer may exist per page, and a new one can boot only after the
+// previous one is torn down. Each builder visit gets a fresh container (so files and
+// dev servers from the previously opened project never leak in); boots and teardowns
+// are queued so they never overlap, including React Strict Mode's mount/unmount/mount.
+let queue: Promise<unknown> = Promise.resolve();
+
+function acquireWebContainer(): Promise<WebContainer> {
+    const booted = queue.then(() => WebContainer.boot());
+    queue = booted.catch(() => {});
+    return booted;
+}
+
+function releaseWebContainer(booted: Promise<WebContainer>) {
+    queue = queue.then(() => booted.then((wc) => wc.teardown()).catch(() => {}));
+}
 
 export function useWebContainer() {
     const [webContainer, setWebContainer] = useState<WebContainer | null>(null);
@@ -20,37 +33,27 @@ export function useWebContainer() {
     const fitAddonRef = useRef<FitAddon | null>(null);
 
     useEffect(() => {
-        if (typeof window === 'undefined') return;
+        const booted = acquireWebContainer();
+        let active = true;
+        const unsubscribers: Array<() => void> = [];
 
-        const boot = async () => {
-            if (webContainerInstance) {
-                setWebContainer(webContainerInstance);
-            } else {
-                if (!bootPromise) {
-                    bootPromise = WebContainer.boot();
-                }
-                
-                try {
-                    const wc = await bootPromise;
-                    webContainerInstance = wc;
-                    setWebContainer(wc);
+        booted
+            .then((wc) => {
+                if (!active) return;
+                unsubscribers.push(
+                    wc.on('server-ready', (_port, url) => setPreviewUrl(url)),
+                    wc.on('error', (error) => console.error("WebContainer Error:", error))
+                );
+                setWebContainer(wc);
+            })
+            .catch((error) => console.error("Failed to boot WebContainer:", error));
 
-                    wc.on('server-ready', (port, url) => {
-                        setPreviewUrl(url); 
-                    });
-                    
-                    wc.on('error', (error) => {
-                        console.error("WebContainer Error:", error);
-                    });
-
-                } catch (error) {
-                    console.error("Failed to boot WebContainer:", error);
-                    bootPromise = null;
-                }
-            }
+        return () => {
+            active = false;
+            unsubscribers.forEach((unsubscribe) => unsubscribe());
+            shellProcessRef.current = null;
+            releaseWebContainer(booted);
         };
-        
-        boot();
     }, []);
 
     const setupTerminal = useCallback(async (): Promise<ShellInputWriter | null> => {
@@ -128,6 +131,8 @@ export function useWebContainer() {
             if (terminalRef.current) {
                 terminalRef.current.write('\r\nShell process exited. \r\n');
             }
+        }).catch(() => {
+            // Rejects with "Process aborted" when the container is torn down on leaving the builder.
         });
 
         return writer;

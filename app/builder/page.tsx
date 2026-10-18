@@ -25,7 +25,7 @@ export default function Builder() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const { webContainer, terminalEl, previewUrl, inputWriter, refitTerminal } = useWebContainer();
-  const { steps, files, isFileSystemReady, addSteps, saveFile, runApp } = useStepRunner(webContainer, inputWriter, setError);
+  const { steps, files, isFileSystemReady, isStarted, addSteps, saveFile, runApp } = useStepRunner(webContainer, inputWriter, setError);
   const { projectId, chatLog, isLoading, hasGenerated, isRestored, sendMessage } = useProjectChat(addSteps, setError);
 
   // Chat messages hold the steps as queued; show their live status instead.
@@ -100,6 +100,8 @@ export default function Builder() {
     ? "Booting shell"
     : previewUrl
     ? "Live"
+    : isStarted
+    ? "Starting"
     : "Ready";
 
   return (
@@ -145,7 +147,7 @@ export default function Builder() {
           </button>
           <button
             onClick={handleRun}
-            disabled={!isWebContainerBooted || !isFileSystemReady || !isShellReady}
+            disabled={!isWebContainerBooted || !isFileSystemReady || !isShellReady || isStarted}
             className="flex cursor-pointer items-center gap-2 rounded-lg bg-white px-3.5 py-1.5 text-sm font-semibold text-black transition-all hover:bg-zinc-200 active:scale-95 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-zinc-400"
           >
             {runState === "Ready" || runState === "Live" ? (

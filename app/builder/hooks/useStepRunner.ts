@@ -91,18 +91,25 @@ export function useStepRunner(
     [webContainer, onError]
   );
 
+  // Run once per container: typing the command again would go to the running dev
+  // server's stdin, where Vite treats letters as shortcuts (e.g. "r" restarts it).
+  const [isStarted, setIsStarted] = useState(false);
+
   const runApp = useCallback(async () => {
     if (!inputWriter) {
       onError("WebContainer is not ready. Please wait.");
       return;
     }
+    if (isStarted) return;
+    setIsStarted(true);
     try {
       // One line: the shell runs separately typed lines without waiting for the previous one.
       await inputWriter.write("npm install && npm run dev\n");
     } catch (e) {
       onError(`Failed to run commands: ${errorMessage(e)}`);
+      setIsStarted(false);
     }
-  }, [inputWriter, onError]);
+  }, [inputWriter, isStarted, onError]);
 
-  return { steps, files, isFileSystemReady, addSteps, saveFile, runApp };
+  return { steps, files, isFileSystemReady, isStarted, addSteps, saveFile, runApp };
 }
