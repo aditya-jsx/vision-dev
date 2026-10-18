@@ -20,7 +20,8 @@ export async function GET() {
 
   const projects = await prisma.project.findMany({
     where: { userId: user.id },
-    orderBy: { createdAt: 'desc' }
+    orderBy: { createdAt: 'desc' },
+    select: { id: true, name: true, description: true, createdAt: true },
   });
 
   return NextResponse.json({ projects });

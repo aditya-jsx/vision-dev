@@ -97,8 +97,8 @@ export function useStepRunner(
       return;
     }
     try {
-      await inputWriter.write("npm install\n");
-      await inputWriter.write("npm run dev\n");
+      // One line: the shell runs separately typed lines without waiting for the previous one.
+      await inputWriter.write("npm install && npm run dev\n");
     } catch (e) {
       onError(`Failed to run commands: ${errorMessage(e)}`);
     }

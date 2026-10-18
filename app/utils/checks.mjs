@@ -1,7 +1,7 @@
 // Run: node app/utils/checks.mjs
 import assert from "node:assert/strict";
 import { safePath } from "./safePath.ts";
-import { insertPath, updateFileContent } from "./fileTree.ts";
+import { insertPath, updateFileContent, flattenFiles } from "./fileTree.ts";
 
 assert.equal(safePath("src/App.tsx"), "src/App.tsx");
 assert.equal(safePath("./src//App.tsx"), "src/App.tsx");
@@ -27,5 +27,10 @@ assert.equal(src.children[1].content, "c");
 assert.equal(before[1].children[1].content, "b", "insertPath must not mutate the old tree");
 assert.equal(insertPath(tree, "package.json/x", "file", "").length, 2, "file/folder conflict is ignored");
 assert.equal(updateFileContent(tree, "src/components/Button.tsx", "z")[1].children[0].children[0].content, "z");
+assert.deepEqual(flattenFiles(tree), {
+  "package.json": "{}",
+  "src/components/Button.tsx": "a",
+  "src/App.tsx": "c",
+});
 
 console.log("checks ok");

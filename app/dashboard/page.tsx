@@ -50,23 +50,20 @@ export default function Dashboard() {
     setIsCreating(true);
 
     try {
-      await axios.post("/api/projects", {
+      const { data } = await axios.post("/api/projects", {
         name: newProjectName,
         prompt: newProjectPrompt
       });
 
-      localStorage.setItem("prompt", newProjectPrompt);
-
-      router.push("/builder");
-    } catch (err: any) {
-      setError(err.response?.data?.error || "Failed to create project");
+      router.push(`/builder?id=${data.project.id}`);
+    } catch (err) {
+      setError((axios.isAxiosError(err) && err.response?.data?.error) || "Failed to create project");
       setIsCreating(false);
     }
   };
 
   const openProject = (project: Project) => {
-    localStorage.setItem("prompt", project.description);
-    router.push("/builder");
+    router.push(`/builder?id=${project.id}`);
   };
 
   if (status === "loading" || isLoading) {

@@ -2,8 +2,9 @@ import { Step, StepType } from '../lib/types';
 import { safePath } from './safePath';
 
 export function parseXml(response: string): Step[] {
-    // Extract the XML content between <visionArtifact> tags
-    const xmlMatch = response.match(/<visionArtifact[^>]*>([\s\S]*?)<\/visionArtifact>/);
+    // Extract the XML content between <visionArtifact> tags. A reply cut off by the
+    // output limit has no closing tag; keep its complete actions anyway.
+    const xmlMatch = response.match(/<visionArtifact[^>]*>([\s\S]*?)(?:<\/visionArtifact>|$)/);
     
     if (!xmlMatch) {
       return [];

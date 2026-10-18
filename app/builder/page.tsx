@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Eye, Play, Download, PanelLeft } from "lucide-react";
 import AIChat from "./components/AIChat";
@@ -10,6 +10,7 @@ import Preview from "./components/Preview";
 import { TabView, BuilderTab } from "./components/TabView";
 import { useStepRunner } from "./hooks/useStepRunner";
 import { useProjectChat } from "./hooks/useProjectChat";
+import { useAutosave } from "./hooks/useAutosave";
 import { useWebContainer } from "../hooks/useWebContainer";
 import { FileItem } from "../lib/types";
 import { exportProjectZip } from "../utils/exportZip";
@@ -25,7 +26,7 @@ export default function Builder() {
 
   const { webContainer, terminalEl, previewUrl, inputWriter, refitTerminal } = useWebContainer();
   const { steps, files, isFileSystemReady, addSteps, saveFile, runApp } = useStepRunner(webContainer, inputWriter, setError);
-  const { chatLog, isLoading, sendMessage } = useProjectChat(addSteps, setError);
+  const { projectId, chatLog, isLoading, hasGenerated, isRestored, sendMessage } = useProjectChat(addSteps, setError);
 
   // Chat messages hold the steps as queued; show their live status instead.
   const stepsById = new Map(steps.map((s) => [s.id, s]));
@@ -33,6 +34,17 @@ export default function Builder() {
 
   const isWebContainerBooted = !!webContainer;
   const isShellReady = !!inputWriter;
+
+  useAutosave(projectId, files, hasGenerated && isFileSystemReady && !isLoading, setError);
+
+  // A restored project needs no AI call: start it as soon as its files are written.
+  const autoRan = useRef(false);
+  useEffect(() => {
+    if (isRestored && isFileSystemReady && isShellReady && !autoRan.current) {
+      autoRan.current = true;
+      runApp();
+    }
+  }, [isRestored, isFileSystemReady, isShellReady, runApp]);
 
   useEffect(() => {
     if (isTerminalOpen && activeTab === "code") {

@@ -45,3 +45,12 @@ export function updateFileContent(tree: FileItem[], path: string, content: strin
     return item;
   });
 }
+
+// { "src/App.tsx": "...", ... } for every file in the tree.
+export function flattenFiles(tree: FileItem[], out: Record<string, string> = {}): Record<string, string> {
+  for (const item of tree) {
+    if (item.type === "file") out[item.path] = item.content ?? "";
+    else if (item.children) flattenFiles(item.children, out);
+  }
+  return out;
+}
