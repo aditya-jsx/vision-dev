@@ -32,10 +32,17 @@ export async function POST(req: NextRequest) {
   const encoder = new TextEncoder();
   const body = new ReadableStream<Uint8Array>({
     async start(controller) {
+      const started = Date.now();
+      let last;
       try {
         for await (const chunk of stream) {
+          last = chunk;
           if (chunk.text) controller.enqueue(encoder.encode(chunk.text));
         }
+        // Anything but STOP (e.g. MAX_TOKENS) means the reply was cut off; the client warns the user.
+        const finishReason = last?.candidates?.[0]?.finishReason;
+        const log = finishReason === "STOP" ? console.log : console.warn;
+        log(`chat: finishReason=${finishReason} after ${((Date.now() - started) / 1000).toFixed(0)}s, usage=${JSON.stringify(last?.usageMetadata)}`);
         controller.close();
       } catch (e) {
         console.error("Model stream failed", e);

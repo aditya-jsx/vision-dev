@@ -65,6 +65,10 @@ const fileSteps = (files: SavedFiles): Step[] =>
   }));
 
 const NO_CHANGES = "I couldn't produce file changes for that. Try rephrasing or asking for a smaller change.";
+const CUT_OFF = "The AI stopped before finishing, so some files are missing. Files written so far were kept. Ask me to continue, or try a smaller request.";
+
+// A reply that opened an artifact but never closed it was cut off (server time limit or output limit).
+const isCutOff = (output: string) => output.includes("<visionArtifact") && !output.includes("</visionArtifact>");
 
 // POSTs to the streaming /api/chat and calls onText with the full text received so far.
 async function streamChat(messages: ApiMessage[], onText: (text: string) => void): Promise<string> {
@@ -150,7 +154,9 @@ export function useProjectChat(addSteps: (steps: Step[]) => Step[], onError: (me
           fileCount += added.filter((s) => s.type === StepType.CreateFile).length;
           updateLast((m) => ({ ...m, steps: [...(m.steps ?? []), ...added] }));
         });
-        updateLast((m) => ({ ...m, content: fileCount ? doneMessage : NO_CHANGES }));
+        const cutOff = isCutOff(output);
+        updateLast((m) => ({ ...m, content: cutOff ? CUT_OFF : fileCount ? doneMessage : NO_CHANGES }));
+        if (cutOff) onError(CUT_OFF);
         return { output, fileCount };
       } catch (e) {
         updateLast((m) => ({ ...m, content: fileCount ? "Stopped early. Files written so far were kept:" : "Couldn't generate files." }));
@@ -159,7 +165,7 @@ export function useProjectChat(addSteps: (steps: Step[]) => Step[], onError: (me
         setLiveFile(null);
       }
     },
-    [addSteps]
+    [addSteps, onError]
   );
 
   const fail = useCallback(
